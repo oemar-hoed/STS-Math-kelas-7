@@ -31,8 +31,22 @@
         /* Halaman Ujian */
         #exam-page { display: none; }
         .exam-header { display: flex; justify-content: space-between; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 20px; font-weight: bold; }
-        .question-text { font-size: 18px; margin-bottom: 20px; line-height: 1.6; }
-        .opsi-label { display: block; padding: 10px; border: 1px solid #ddd; margin-bottom: 10px; border-radius: 5px; cursor: pointer; transition: 0.2s; }
+        .question-text { 
+            font-family: 'Cambria', Georgia, serif; /* Tambahan font Cambria */
+            font-size: 18px; 
+            margin-bottom: 20px; 
+            line-height: 1.6; 
+        }
+        .opsi-label { 
+            font-family: 'Cambria', Georgia, serif; /* Tambahan font Cambria */
+            display: block; 
+            padding: 10px; 
+            border: 1px solid #ddd; 
+            margin-bottom: 10px; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            transition: 0.2s; 
+        }
         .opsi-label:hover { background: #f8f9fa; }
         
         /* Panel Navigasi */
@@ -76,11 +90,11 @@
             <p style="text-align: center; color: #666;">Silakan isi identitas Anda untuk memulai ujian.</p>
             <div class="form-group">
                 <label>Nama Lengkap</label>
-                <input type="text" id="siswa-nama" placeholder="Masukkan nama pakai huruf kapital..." required>
+                <input type="text" id="siswa-nama" placeholder="Masukkan nama..." required>
             </div>
             <div class="form-group">
                 <label>Kelas</label>
-                <input type="text" id="siswa-kelas" placeholder="Misal: 7A" required>
+                <input type="text" id="siswa-kelas" placeholder="Misal: 8A" required>
             </div>
             <div class="form-group">
                 <label>No. Absen</label>
@@ -245,11 +259,11 @@
 
             if (q.tipe === 'pg_tunggal') {
                 q.opsiAcak.forEach((opt, idx) => {
-                    // Cek apakah sudah pernah dijawab
-                    let isChecked = (answers[q.id] !== undefined && answers[q.id] === opt.isCorrect) ? "checked" : "";
+                    // PERBAIKAN: Menyimpan dan mengecek berdasarkan Index Pilihan (idx)
+                    let isChecked = (answers[q.id] !== undefined && answers[q.id] === idx) ? "checked" : "";
                     html += `
                     <label class="opsi-label">
-                        <input type="radio" name="soal_${q.id}" value="${opt.isCorrect}" onchange="simpanJawaban('${q.id}', '${q.tipe}')" ${isChecked}> 
+                        <input type="radio" name="soal_${q.id}" value="${idx}" onchange="simpanJawaban('${q.id}', '${q.tipe}')" ${isChecked}> 
                         ${opt.teks}
                     </label>`;
                 });
@@ -270,19 +284,16 @@
                 <div style="background:#e9ecef; padding:15px; border-radius:5px; margin-top:10px;">
                     <i>*Soal Uraian: Kerjakan langkah penyelesaian di lembar kertas jawaban yang telah disediakan pengawas.</i>
                 </div>`;
-                // Anggap uraian langsung berstatus 'dijawab' ketika dibuka
                 answers[q.id] = "dikerjakan_di_kertas";
                 renderNavPanel();
             }
 
             container.innerHTML = html;
 
-            // Trigger MathJax untuk merender ulang rumus LaTeX di halaman ini
             if (window.MathJax) {
                 MathJax.typesetPromise();
             }
 
-            // Atur tombol prev/next
             document.getElementById('btn-prev').disabled = currentIndex === 0;
             
             if (currentIndex === examQuestions.length - 1) {
@@ -296,6 +307,9 @@
             updateNavActive();
         }
 
+            updateNavActive();
+        }
+
         function gantiSoal(arah) {
             currentIndex += arah;
             renderQuestion();
@@ -304,8 +318,8 @@
         function simpanJawaban(soalId, tipe) {
             if (tipe === 'pg_tunggal') {
                 const checked = document.querySelector(`input[name="soal_${soalId}"]:checked`);
-                // Simpan true jika opsi yang diklik adalah jawaban benar, false jika salah
-                answers[soalId] = checked.value === "true"; 
+                // PERBAIKAN: Menyimpan urutan angka indeks (0, 1, 2, dst) dari jawaban yang diklik
+                answers[soalId] = parseInt(checked.value); 
             } 
             else if (tipe === 'pg_kompleks') {
                 const checks = document.querySelectorAll(`input[name="soal_${soalId}"]`);
@@ -314,17 +328,16 @@
                 
                 checks.forEach(chk => {
                     if (chk.checked) selectedTeks.push(chk.getAttribute('data-teks'));
-                    // Cek kebenaran: Jika dicentang tapi salah, atau tidak dicentang tapi benar -> gagal perfect score
                     if ((chk.checked && chk.value === "false") || (!chk.checked && chk.value === "true")) {
                         isPerfect = false;
                     }
                 });
 
                 if (selectedTeks.length > 0) {
-                    answers[soalId] = selectedTeks; // Simpan apa saja yg diklik user untuk persistensi UI
-                    answers[soalId + "_score"] = isPerfect; // Simpan status skornya
+                    answers[soalId] = selectedTeks; 
+                    answers[soalId + "_score"] = isPerfect; 
                 } else {
-                    delete answers[soalId]; // Jika tidak ada yg dicentang, anggap kosong
+                    delete answers[soalId]; 
                 }
             }
             renderNavPanel();
@@ -378,14 +391,17 @@
 
                 examQuestions.forEach(q => {
                     if (q.tipe === 'pg_tunggal') {
-                        if (answers[q.id] === true) totalSkor += SKOR_PG;
+                        // PERBAIKAN: Mengekstrak indeks jawaban, lalu mengecek apakah indeks itu benar
+                        const selectedIdx = answers[q.id];
+                        if (selectedIdx !== undefined && q.opsiAcak[selectedIdx].isCorrect === true) {
+                            totalSkor += SKOR_PG;
+                        }
                     } 
                     else if (q.tipe === 'pg_kompleks') {
                         if (answers[q.id + "_score"] === true) totalSkor += SKOR_PGK;
                     }
                 });
 
-                // Tampilkan halaman hasil
                 document.getElementById('exam-page').style.display = 'none';
                 document.getElementById('result-page').style.display = 'block';
 
@@ -402,7 +418,16 @@
         // ==========================================
         function kirimWhatsApp() {
             const skor = document.getElementById('res-skor').innerText;
-            const pesan = `*HASIL SUMATIF MATEMATIKA*%0A%0ANama: ${studentData.nama}%0AKelas: ${studentData.kelas}%0ANo. Absen: ${studentData.absen}%0A%0A*Skor Objektif: ${skor}*%0A_Pelanggaran: ${violations} kali_%0A%0A_*) Skor uraian belum termasuk_`;
+            
+            // Logika peringatan pelanggaran bersyarat
+            let teksPelanggaran = `✅ *Pelanggaran:* 0 (Aman)`;
+            if (violations > 0) {
+                teksPelanggaran = `⚠️ *Pelanggaran:* ${violations} kali%0A❗️ _(Catatan: Terdapat riwayat pelanggaran sistem! Bersiap untuk kemungkinan pengurangan skor akhir dari guru sebagai sanksi.)_`;
+            }
+
+            // Merakit pesan dengan tambahan emoji dan perubahan teks
+            const pesan = `🎓 *HASIL SUMATIF MATEMATIKA* 🎓%0A%0A👤 Nama: ${studentData.nama}%0A🏫 Kelas: ${studentData.kelas}%0A🔢 No. Absen: ${studentData.absen}%0A%0A*📊 Skor Pilihan Ganda: ${skor}*%0A${teksPelanggaran}%0A%0A📝 _*) Skor soal uraian belum termasuk_`;
+            
             window.open(`https://wa.me/${WA_GURU}?text=${pesan}`, '_blank');
         }
 
@@ -419,10 +444,19 @@
         // ==========================================
         // SISTEM ANTI CHEAT & SIRINE
         // ==========================================
+        
+        let isSirenPlaying = false; // PERBAIKAN: Tambahkan kunci penanda status sirine
+
         function triggerCheat() {
             if(!isExamActive) return;
+            
+            // Catat pelanggaran dan tampilkan layar merah
             violations++;
             document.getElementById('cheat-screen').style.display = 'flex';
+            
+            // PERBAIKAN: Jika sirine sudah bunyi, jangan buat sirine baru lagi!
+            if (isSirenPlaying) return; 
+            isSirenPlaying = true;
             
             // Bunyikan Sirine (Web Audio API)
             if(audioCtx.state === 'suspended') audioCtx.resume();
@@ -433,19 +467,32 @@
             
             let highPitch = true;
             sirenInterval = setInterval(() => {
-                // Bergantian antara nada tinggi dan rendah
-                sirenOscillator.frequency.setValueAtTime(highPitch ? 800 : 400, audioCtx.currentTime);
-                highPitch = !highPitch;
+                if (sirenOscillator) {
+                    sirenOscillator.frequency.setValueAtTime(highPitch ? 800 : 400, audioCtx.currentTime);
+                    highPitch = !highPitch;
+                }
             }, 400);
         }
 
         function stopSirenAndResume() {
             document.getElementById('cheat-screen').style.display = 'none';
-            if (sirenInterval) clearInterval(sirenInterval);
-            if (sirenOscillator) {
-                sirenOscillator.stop();
-                sirenOscillator.disconnect();
+            
+            // PERBAIKAN: Bersihkan interval dan hancurkan objek audio dengan benar
+            if (sirenInterval) {
+                clearInterval(sirenInterval);
+                sirenInterval = null;
             }
+            if (sirenOscillator) {
+                try {
+                    sirenOscillator.stop();
+                    sirenOscillator.disconnect();
+                } catch(e) {}
+                sirenOscillator = null;
+            }
+            
+            isSirenPlaying = false; // Buka kembali kunci sirine
+            
+            // Kembalikan ke mode fullscreen
             try { document.documentElement.requestFullscreen(); } catch(e) {}
         }
 
